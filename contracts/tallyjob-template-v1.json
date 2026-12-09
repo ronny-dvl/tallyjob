@@ -1,0 +1,72 @@
+{
+  "metadata": {
+    "schemaVersion": "1.0",
+    "aiProvider": "OPENAI",
+    "aiModel": null,
+    "analyzedAt": null
+  },
+  "job": {
+    "company": null,
+    "title": null,
+    "source": "UNKNOWN",
+    "applicationPlatform": "UNKNOWN",
+    "externalId": null,
+    "externalApplicationId": null,
+    "jobUrl": null,
+    "applicationUrl": null,
+    "location": null,
+    "workModel": "UNKNOWN",
+    "seniority": "UNKNOWN",
+    "employmentType": null,
+    "workSchedule": null,
+    "salary": null,
+    "postedAt": null,
+    "postedAtRelative": null,
+    "description": null,
+    "responsibilities": [],
+    "requiredQualifications": [],
+    "preferredQualifications": [],
+    "benefits": []
+  },
+  "analysis": {
+    "resumeScores": [
+      {
+        "resumeId": "01",
+        "resumeType": "JAVA_BACKEND",
+        "score": null,
+        "scoreBreakdown": {
+          "requiredQualifications": null,
+          "experienceEducationSeniority": null,
+          "preferredQualifications": null
+        },
+        "justification": null
+      },
+      {
+        "resumeId": "02",
+        "resumeType": "ARTIFICIAL_INTELLIGENCE",
+        "score": null,
+        "scoreBreakdown": {
+          "requiredQualifications": null,
+          "experienceEducationSeniority": null,
+          "preferredQualifications": null
+        },
+        "justification": null
+      }
+    ],
+    "recommendedResumeId": null,
+    "recommendationReason": null,
+    "recommendApplication": null,
+    "applicationPriority": null,
+    "mainStrengths": [],
+    "skills": [],
+    "risks": [],
+    "resumeImprovementSuggestions": []
+  },
+  "application": {
+    "status": "ANALYZED",
+    "usedResumeId": null,
+    "appliedAt": null,
+    "confirmedByUser": false,
+    "simulated": false
+  }
+}
