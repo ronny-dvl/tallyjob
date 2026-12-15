@@ -13,7 +13,7 @@
 
 O **Tallyjob** é uma plataforma pessoal de inteligência de carreira, análise de oportunidades profissionais e gerenciamento de candidaturas. Sua proposta é reunir informações sobre vagas, currículos e processos seletivos em um único lugar, apoiando decisões mais informadas durante a busca por oportunidades.
 
-O projeto prevê o uso do **ChatGPT como analisador externo de vagas**, com importação de registros JSON para organizar os resultados na plataforma.
+O projeto prevê o uso do **ChatGPT como analisador externo de vagas** e a integração com o **Muse para registros operacionais de candidaturas**, com importação JSON individual e em lote. Os [contratos de importação](contracts/README.md) documentam os formatos e as regras propostas; essas integrações ainda não estão implementadas.
 
 ## Problema que o projeto busca resolver
 
@@ -36,7 +36,7 @@ Todos os itens a seguir fazem parte do planejamento; não representam funcionali
 | Área | Funcionalidades previstas |
 | --- | --- |
 | Análise de oportunidades | Análise de compatibilidade curricular, recomendação do currículo mais adequado e identificação de lacunas de competências. |
-| Importação de dados | Importação de registros JSON gerados a partir da análise externa de vagas. |
+| Importação de dados | Importação individual de análises do ChatGPT e em lote de registros operacionais do Muse, em JSON. |
 | Gestão de candidaturas | Registro e acompanhamento de candidaturas e processos seletivos, com visualizações em tabela e Kanban. |
 | Indicadores de carreira | Indicadores de desempenho por plataforma de candidatura e por currículo utilizado. |
 | Experiência de uso | Dashboard responsivo e temas claro e escuro. |
@@ -76,7 +76,7 @@ flowchart TD
     F --> G[Consultar indicadores e lacunas de competências]
 ```
 
-A análise no ChatGPT é uma etapa externa à plataforma. O fluxo planejado utiliza a importação de JSON para trazer os resultados ao Tallyjob.
+A análise no ChatGPT é uma etapa externa à plataforma. O fluxo planejado utiliza a importação individual de JSON para trazer os resultados ao Tallyjob. Também está prevista uma entrada em lote de candidaturas operacionais do Muse, sem pressupor análise curricular ou autoria do envio pela IA. Ambos os fluxos ainda serão implementados.
 
 ## Status de desenvolvimento
 
