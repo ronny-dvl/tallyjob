@@ -1,0 +1,168 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Tallyjob Muse Operational Contract v1",
+  "description": "Lote de candidaturas reais confirmadas. Não representa o contrato de análise aprofundada do Tallyjob. Não exportar rascunhos, falhas ou vagas descartadas. Origem do registro não implica autoria do envio. confirmedByUser indica confirmação explícita do resultado pelo usuário, não mera autorização. Valores desconhecidos são null ou UNKNOWN.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "recordType",
+    "batchId",
+    "exportedAt",
+    "applications"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "1.0"
+    },
+    "recordType": {
+      "const": "OPERATIONAL"
+    },
+    "batchId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]+$"
+    },
+    "exportedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "applications": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "company",
+          "title",
+          "source",
+          "applicationPlatform",
+          "externalId",
+          "jobUrl",
+          "location",
+          "workModel",
+          "seniority",
+          "employmentType",
+          "aiProvider",
+          "applicationActor",
+          "usedResumeId",
+          "salaryExpectation",
+          "currency",
+          "status",
+          "appliedAt",
+          "confirmationEvidence",
+          "confirmedByUser",
+          "simulated"
+        ],
+        "properties": {
+          "company": {
+            "type": "string",
+            "minLength": 1
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "source": {
+            "const": "INDEED"
+          },
+          "applicationPlatform": {
+            "const": "INDEED"
+          },
+          "externalId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "jobUrl": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uri"
+          },
+          "location": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workModel": {
+            "enum": [
+              "REMOTE",
+              "HYBRID",
+              "ON_SITE",
+              "UNKNOWN"
+            ]
+          },
+          "seniority": {
+            "enum": [
+              "INTERNSHIP",
+              "TRAINEE",
+              "JUNIOR",
+              "MID_LEVEL",
+              "SENIOR",
+              "UNKNOWN"
+            ]
+          },
+          "employmentType": {
+            "enum": [
+              "CLT",
+              "PJ",
+              "INTERNSHIP",
+              "OTHER",
+              null
+            ]
+          },
+          "aiProvider": {
+            "const": "MUSE"
+          },
+          "applicationActor": {
+            "enum": [
+              "MUSE",
+              "USER"
+            ]
+          },
+          "usedResumeId": {
+            "enum": [
+              "01",
+              "02"
+            ]
+          },
+          "salaryExpectation": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "currency": {
+            "const": "BRL"
+          },
+          "status": {
+            "const": "APPLIED"
+          },
+          "appliedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "confirmationEvidence": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600
+          },
+          "confirmedByUser": {
+            "type": "boolean"
+          },
+          "simulated": {
+            "const": false
+          }
+        }
+      }
+    }
+  }
+}
