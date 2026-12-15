@@ -1,0 +1,212 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Tallyjob ChatGPT Import Schema v1",
+  "description": "Registro individual de análise e candidatura, contrato 1.0. Compatível com o template original. Validação estrutural não comprova envio real, consentimento ou evidência curricular.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["metadata", "job", "analysis", "application"],
+  "properties": {
+    "metadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schemaVersion", "aiProvider", "aiModel", "analyzedAt"],
+      "properties": {
+        "schemaVersion": { "const": "1.0" },
+        "aiProvider": { "enum": ["OPENAI", "GOOGLE", "ANTHROPIC", "OTHER", "UNKNOWN"] },
+        "aiModel": { "$ref": "#/$defs/nullableString" },
+        "analyzedAt": {
+          "$ref": "#/$defs/nullableString",
+          "description": "Momento da análise quando conhecido; precisão e fuso ainda não formalizados. Não converter data em horário fictício."
+        }
+      }
+    },
+    "job": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "company", "title", "source", "applicationPlatform", "externalId",
+        "externalApplicationId", "jobUrl", "applicationUrl", "location",
+        "workModel", "seniority", "employmentType", "workSchedule", "salary",
+        "postedAt", "postedAtRelative", "description", "responsibilities",
+        "requiredQualifications", "preferredQualifications", "benefits"
+      ],
+      "properties": {
+        "company": { "$ref": "#/$defs/nullableString" },
+        "title": { "$ref": "#/$defs/nullableString" },
+        "source": { "$ref": "#/$defs/platform" },
+        "applicationPlatform": { "$ref": "#/$defs/platform" },
+        "externalId": { "$ref": "#/$defs/nullableString" },
+        "externalApplicationId": { "$ref": "#/$defs/nullableString" },
+        "jobUrl": { "$ref": "#/$defs/nullableUri" },
+        "applicationUrl": { "$ref": "#/$defs/nullableUri" },
+        "location": { "$ref": "#/$defs/nullableString" },
+        "workModel": { "enum": ["REMOTE", "HYBRID", "ON_SITE", "UNKNOWN"] },
+        "seniority": { "enum": ["INTERNSHIP", "TRAINEE", "JUNIOR", "MID_LEVEL", "SENIOR", "UNKNOWN"] },
+        "employmentType": {
+          "$ref": "#/$defs/nullableString",
+          "description": "Vínculo textual ou null; a lista de valores não foi fechada nesta versão."
+        },
+        "workSchedule": {
+          "$ref": "#/$defs/nullableString",
+          "description": "Jornada textual ou null, distinta do vínculo; sem enum fechado."
+        },
+        "salary": {
+          "description": "Valor original ou null. Tipo, estrutura, moeda e periodicidade não estão definidos; aceita qualquer valor JSON até formalização futura."
+        },
+        "postedAt": { "$ref": "#/$defs/nullableDate" },
+        "postedAtRelative": { "$ref": "#/$defs/nullableString" },
+        "description": { "$ref": "#/$defs/nullableString" },
+        "responsibilities": { "$ref": "#/$defs/stringArray" },
+        "requiredQualifications": { "$ref": "#/$defs/stringArray" },
+        "preferredQualifications": { "$ref": "#/$defs/stringArray" },
+        "benefits": { "$ref": "#/$defs/stringArray" }
+      }
+    },
+    "analysis": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "resumeScores", "recommendedResumeId", "recommendationReason",
+        "recommendApplication", "applicationPriority", "mainStrengths", "skills",
+        "risks", "resumeImprovementSuggestions"
+      ],
+      "properties": {
+        "resumeScores": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": { "$ref": "#/$defs/resumeScore" },
+          "allOf": [
+            {
+              "contains": { "type": "object", "required": ["resumeId"], "properties": { "resumeId": { "const": "01" } } },
+              "minContains": 1,
+              "maxContains": 1
+            },
+            {
+              "contains": { "type": "object", "required": ["resumeId"], "properties": { "resumeId": { "const": "02" } } },
+              "minContains": 1,
+              "maxContains": 1
+            }
+          ]
+        },
+        "recommendedResumeId": { "enum": ["01", "02", null] },
+        "recommendationReason": { "$ref": "#/$defs/nullableString" },
+        "recommendApplication": { "type": ["boolean", "null"] },
+        "applicationPriority": { "enum": ["VERY_HIGH", "HIGH", "MEDIUM", "LOW", "VERY_LOW", null] },
+        "mainStrengths": { "$ref": "#/$defs/stringArray" },
+        "skills": { "type": "array", "items": { "$ref": "#/$defs/skill" } },
+        "risks": { "type": "array", "items": { "$ref": "#/$defs/risk" } },
+        "resumeImprovementSuggestions": { "type": "array", "items": { "$ref": "#/$defs/resumeSuggestion" } }
+      }
+    },
+    "application": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "usedResumeId", "appliedAt", "confirmedByUser", "simulated"],
+      "properties": {
+        "status": { "enum": ["ANALYZED", "APPLIED", "SKIPPED"] },
+        "usedResumeId": { "enum": ["01", "02", null] },
+        "appliedAt": { "$ref": "#/$defs/nullableDate" },
+        "confirmedByUser": { "type": "boolean" },
+        "simulated": {
+          "type": "boolean",
+          "description": "true identifica simulação; false identifica registro declarado real, sem comprovar envio. Não há valor padrão implícito."
+        }
+      },
+      "allOf": [
+        {
+          "if": { "required": ["status"], "properties": { "status": { "const": "APPLIED" } } },
+          "then": {
+            "properties": {
+              "usedResumeId": { "enum": ["01", "02"] },
+              "confirmedByUser": { "const": true }
+            }
+          }
+        },
+        {
+          "if": { "required": ["status"], "properties": { "status": { "enum": ["ANALYZED", "SKIPPED"] } } },
+          "then": {
+            "properties": {
+              "usedResumeId": { "type": "null" },
+              "appliedAt": { "type": "null" },
+              "confirmedByUser": { "const": false }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "$defs": {
+    "nullableString": { "type": ["string", "null"] },
+    "nullableDate": { "type": ["string", "null"], "format": "date" },
+    "nullableUri": { "type": ["string", "null"], "format": "uri" },
+    "stringArray": { "type": "array", "items": { "type": "string" } },
+    "platform": {
+      "enum": ["LINKEDIN", "INDEED", "CATHO", "GUPY", "GLASSDOOR", "VAGAS_COM", "COMPANY_WEBSITE", "REFERRAL", "OTHER", "UNKNOWN"]
+    },
+    "nullablePoints": {
+      "type": ["number", "null"],
+      "minimum": 0,
+      "maximum": 100,
+      "description": "Pontos efetivos da categoria após eventual redistribuição de pesos; não calculável é null. Precisão e cálculo são regras de negócio."
+    },
+    "resumeScore": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["resumeId", "resumeType", "score", "scoreBreakdown", "justification"],
+      "properties": {
+        "resumeId": { "enum": ["01", "02"] },
+        "resumeType": { "enum": ["JAVA_BACKEND", "ARTIFICIAL_INTELLIGENCE"] },
+        "score": { "type": ["integer", "null"], "minimum": 0, "maximum": 100 },
+        "scoreBreakdown": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["requiredQualifications", "experienceEducationSeniority", "preferredQualifications"],
+          "properties": {
+            "requiredQualifications": { "$ref": "#/$defs/nullablePoints" },
+            "experienceEducationSeniority": { "$ref": "#/$defs/nullablePoints" },
+            "preferredQualifications": { "$ref": "#/$defs/nullablePoints" }
+          }
+        },
+        "justification": { "$ref": "#/$defs/nullableString" }
+      },
+      "oneOf": [
+        { "properties": { "resumeId": { "const": "01" }, "resumeType": { "const": "JAVA_BACKEND" } } },
+        { "properties": { "resumeId": { "const": "02" }, "resumeType": { "const": "ARTIFICIAL_INTELLIGENCE" } } }
+      ]
+    },
+    "skill": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "requirementType", "status", "requirementGroup", "evidence"],
+      "properties": {
+        "name": { "type": "string" },
+        "requirementType": { "enum": ["REQUIRED", "PREFERRED", "RELATED"] },
+        "status": { "enum": ["MATCHED", "PARTIAL", "NOT_DEMONSTRATED"] },
+        "requirementGroup": { "$ref": "#/$defs/nullableString" },
+        "evidence": { "$ref": "#/$defs/nullableString" }
+      }
+    },
+    "risk": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["description", "severity"],
+      "properties": {
+        "description": { "type": "string" },
+        "severity": { "enum": ["HIGH", "MEDIUM", "LOW"] }
+      }
+    },
+    "resumeSuggestion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["section", "currentText", "suggestedText", "reason", "requiresConfirmation"],
+      "properties": {
+        "section": { "type": "string" },
+        "currentText": { "$ref": "#/$defs/nullableString" },
+        "suggestedText": { "$ref": "#/$defs/nullableString" },
+        "reason": { "$ref": "#/$defs/nullableString" },
+        "requiresConfirmation": { "type": "boolean" }
+      }
+    }
+  }
+}
