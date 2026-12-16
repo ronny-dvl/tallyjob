@@ -1,0 +1,50 @@
+# Arquitetura do MVP
+
+**Decisão de projeto; ainda não implementada.** O MVP será um monólito modular: um backend implantável, com módulos de domínio separados, uma REST API e um banco PostgreSQL. A modelagem está em [database-design.md](database-design.md); os formatos externos estão em [contracts](../contracts/README.md).
+
+## Componentes
+
+| Componente | Decisão e responsabilidade |
+| --- | --- |
+| Backend | Java 21, Spring Boot e Maven; serviços de aplicação delimitam transações e coordenam os módulos. |
+| Persistência | Spring Data JPA e PostgreSQL; UUID gerado pela aplicação para identificadores internos. Flyway versionará o schema; JPA deverá validá-lo, sem criar ou atualizar tabelas automaticamente. |
+| Interface | React e TypeScript, consumindo a REST API com DTOs próprios. Entidades JPA e payloads externos não serão o contrato público da API. |
+| Desenvolvimento local | Docker Compose para PostgreSQL e backend; frontend poderá usar seu servidor de desenvolvimento. Configuração local por ambiente, volume persistente do banco e verificação de saúde. Compose e instruções executáveis serão criados em etapa futura. |
+| Assistência externa | ChatGPT e Muse fornecem arquivos de entrada; o MVP não depende de chamadas automáticas a essas IAs nem executa candidaturas. |
+
+## Módulos do backend
+
+| Módulo | Dados e operações |
+| --- | --- |
+| Identidade | Usuários e contexto autenticado; preparação para isolamento dos dados. |
+| Oportunidades | Vagas, identidade externa, canonicalização e decisões de salvar ou descartar. |
+| Candidaturas | Envio confirmado, evolução do processo e histórico. |
+| Currículos | Currículos lógicos e versões imutáveis explicitamente identificadas. |
+| Análises | Avaliações da vaga, recomendações e detalhes flexíveis de compatibilidade. |
+| Importações | Adaptadores por contrato/versão, validação, proveniência, idempotência e revisão de conflitos. |
+| Indicadores | Consultas de leitura por plataforma, currículo e estado, sem modificar dados dos demais módulos. |
+
+Cada módulo expõe serviços e DTOs internos. Repositórios e entidades ficam encapsulados no módulo proprietário; importações coordenam operações por serviços, sem gravar diretamente em repositórios de outros módulos. O MVP usará transações locais, sem mensageria ou microsserviços.
+
+## Isolamento e API
+
+- O usuário autenticado determina `user_id`; o cliente não pode escolher o proprietário por payload. Toda leitura, alteração, associação e consulta de indicadores deve filtrar pelo usuário.
+- UUID não é autorização. Chaves estrangeiras compostas também impedirão associações entre dados de usuários diferentes. O acesso ao banco será exclusivo do backend; eventual RLS poderá reforçar o isolamento em evolução futura.
+- A REST API deverá oferecer recursos de vagas, candidaturas, currículos, análises e importações/revisões. Paginação, filtros e erros estruturados deverão incluir caminhos dos campos inválidos, sem expor payloads pessoais nos logs.
+- Atualizações concorrentes dos agregados mutáveis usarão versão otimista. Uma mudança de estado gravará a candidatura e seu histórico na mesma transação.
+
+## Pipeline de importação
+
+1. Receber o arquivo para o usuário autenticado, impor limites de tamanho/quantidade e identificar contrato e versão. Não escolher formato somente pelo nome do arquivo.
+2. Validar sintaxe e estrutura com JSON Schema Draft 2020-12 e verificadores de formatos habilitados. No Muse, validar envelope e todos os itens; um envelope estruturalmente inválido bloqueia o lote inteiro. Registrar também erros individuais identificáveis, sem aplicar parcialmente um arquivo estruturalmente inválido.
+3. Persistir lote, itens, hashes e resultados da validação. O JSON individual do ChatGPT será tratado internamente como lote de um item, sem alterar seu formato externo.
+4. Normalizar por adaptadores, mantendo payload e proveniência. Resolver a identidade da vaga e a informação do currículo; dados ambíguos não serão inferidos.
+5. Aplicar validações de negócio por item. Uma estrutura válida não comprova confirmação real: Muse com `confirmedByUser: false`, conflito de IDs, autoria contraditória ou confirmação insuficiente seguirá para revisão. A ausência de autoria no ChatGPT permanecerá desconhecida, sem impedir por si só um envio devidamente confirmado.
+6. Simulações ficam em `import_items`, sem materializar vagas, análises ou candidaturas de produção. `ANALYZED` e `SKIPPED` podem salvar a vaga e a análise, mas não criam uma candidatura. Muse pode criar uma candidatura sem análise.
+7. Para itens elegíveis, aplicar vaga, análise opcional, candidatura opcional, histórico e resultado do item numa transação por item. Após validação estrutural integral, falhas de negócio de um item não bloqueiam os demais; o lote pode terminar parcialmente importado.
+
+Retentativas usam hashes, unicidade e transações; não apenas verificações prévias em memória. Repetições não duplicam efeitos. Atualizações preservam dados conhecidos, decisões manuais e estados mais recentes. A política detalhada está na [modelagem](database-design.md#identidade-importação-e-atualizações).
+
+## Limites desta etapa
+
+Autenticação concreta, limites operacionais, canonicalizadores por plataforma e biblioteca Java de JSON Schema deverão ser escolhidos na implementação. Detalhes não formalizados dos contratos continuam preservados como dados de origem. Nenhum backend, frontend, migration, arquivo Compose ou dado pessoal é entregue nesta etapa.

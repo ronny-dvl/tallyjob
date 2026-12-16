@@ -15,6 +15,8 @@ O **Tallyjob** é uma plataforma pessoal de inteligência de carreira, análise 
 
 O projeto prevê o uso do **ChatGPT como analisador externo de vagas** e a integração com o **Muse para registros operacionais de candidaturas**, com importação JSON individual e em lote. Os [contratos de importação](contracts/README.md) documentam os formatos e as regras propostas; essas integrações ainda não estão implementadas.
 
+A [arquitetura do MVP](docs/architecture.md) propõe um monólito modular com REST API. A [modelagem do banco](docs/database-design.md) documenta entidades, isolamento por usuário e regras de importação. Ambos são projetos para implementação futura.
+
 ## Problema que o projeto busca resolver
 
 A busca por uma nova oportunidade costuma distribuir informações entre sites de vagas, diferentes versões de currículo e anotações sobre processos seletivos. Essa fragmentação dificulta acompanhar candidaturas, avaliar a aderência a uma vaga e entender quais estratégias trazem resultados.
@@ -54,12 +56,13 @@ Todos os itens a seguir fazem parte do planejamento; não representam funcionali
 
 | Camada | Tecnologias e papel previsto |
 | --- | --- |
-| Backend | Java 21 e Spring Boot para a lógica da aplicação e a REST API. |
-| Persistência | PostgreSQL para armazenar os registros da plataforma. |
+| Backend | Java 21, Spring Boot, Maven e Spring Data JPA em um monólito modular com REST API. |
+| Persistência | PostgreSQL, Flyway e UUIDs internos, com isolamento dos dados por usuário. |
 | Frontend | React e TypeScript para o dashboard e as interfaces de acompanhamento. |
 | Extensão de navegador | Extensão compatível com Chromium para apoiar a coleta de dados de oportunidades. |
 | Análise externa | ChatGPT para analisar vagas em relação aos currículos fornecidos. |
 | Intercâmbio de dados | REST API para comunicação com o backend e JSON para importação e troca de registros. |
+| Desenvolvimento local | Docker Compose planejado para os serviços locais. |
 
 ## Fluxo de funcionamento
 
