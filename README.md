@@ -87,7 +87,7 @@ O projeto está em **fase inicial de estruturação do repositório e documenta�
 
 Prioridades previstas:
 
-- [ ] Definir o modelo de dados e o formato dos registros JSON.
+- [x] Definir os contratos JSON e a modelagem de dados do MVP (documentados; importação e persistência ainda não implementadas).
 - [ ] Estruturar o backend e a persistência das candidaturas.
 - [ ] Desenvolver a importação e as interfaces de acompanhamento.
 - [ ] Evoluir os indicadores, as análises e a extensão de navegador.

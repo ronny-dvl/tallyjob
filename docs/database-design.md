@@ -112,7 +112,7 @@ Uma versão poderá ser cadastrada por identificação explícita mesmo sem arqu
 
 | Campo além dos comuns | Tipo | Nulo | Regra |
 | --- | --- | --- | --- |
-| contract_type | text | NN | `CHATGPT_INDIVIDUAL`, `MUSE_OPERATIONAL` ou `LEGACY`; adaptador explícito. |
+| contract_type | text | NN | `CHATGPT_INDIVIDUAL`, `MUSE_OPERATIONAL`, `LEGACY` ou `UNKNOWN`; este último indica formato não identificado e bloqueia importação automática. Os demais exigem adaptador explícito. |
 | schema_version | text | N | Versão declarada; ausente no legado fica `NULL` e requer revisão. |
 | external_batch_id | text | N | `batchId` Muse; não é ID interno nem chave suficiente de idempotência. |
 | file_sha256 | text | NN | SHA-256 dos bytes recebidos, 64 caracteres hexadecimais. |
@@ -120,10 +120,12 @@ Uma versão poderá ser cadastrada por identificação explícita mesmo sem arqu
 | exported_at | timestamptz | N | Instante Muse quando válido; ausente no ChatGPT. |
 | envelope | jsonb | N | Metadados externos sem o array de itens; pode ser nulo se o JSON não for legível. |
 | raw_storage_key | text | N | Arquivo bruto privado para diagnóstico, inclusive JSON inválido; nunca no Git/log. |
-| envelope_valid | boolean | N | `NULL` enquanto não validado. |
+| envelope_valid | boolean | N | Resultado estrutural somente do envelope, independente da validade dos itens; `NULL` enquanto não validado ou formato não identificado. |
 | status | text | NN | `RECEIVED`, `INVALID`, `REVIEW`, `PROCESSING`, `COMPLETED`, `PARTIAL`. |
 | validation_errors | jsonb | NN | Array de códigos/caminhos, inicialmente `[]`; sem cópia de valores pessoais em mensagens. |
 | processed_at | timestamptz | N | Fim do processamento, não data de envio de candidatura. |
+
+JSON ilegível ou envelope inválido torna o lote `INVALID` e impede qualquer aplicação de itens. Com envelope válido, cada registro é validado separadamente: itens inválidos ficam `INVALID`, com erros próprios em `import_items.validation_errors`, enquanto os válidos podem ser importados; o lote termina `PARTIAL` se houver importação e itens não importados. `contract_type = UNKNOWN` mantém o lote em `REVIEW`, sem efeitos de domínio ou importação automática; uma identificação explícita e nova validação são necessárias antes de processá-lo.
 
 ### import_items
 
