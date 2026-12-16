@@ -5,7 +5,7 @@
 ![Status: em desenvolvimento](https://img.shields.io/badge/status-em_desenvolvimento-yellow?style=flat-square)
 [![Licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-blue?style=flat-square)](LICENSE)
 
-> 🚧 **Projeto em desenvolvimento, em fase inicial de estruturação.** As funcionalidades e a arquitetura descritas abaixo são planejadas e ainda não estão disponíveis para uso.
+> 🚧 **Projeto em desenvolvimento.** O backend inicial possui conexão PostgreSQL, migration de usuários e endpoint de saúde. As funcionalidades de carreira, importação e interface descritas abaixo ainda são planejadas.
 
 [Sobre](#sobre-o-projeto) · [Objetivos](#objetivos) · [Funcionalidades](#funcionalidades-planejadas) · [Tecnologias](#tecnologias-utilizadas) · [Fluxo](#fluxo-de-funcionamento) · [Status](#status-de-desenvolvimento)
 
@@ -15,7 +15,7 @@ O **Tallyjob** é uma plataforma pessoal de inteligência de carreira, análise 
 
 O projeto prevê o uso do **ChatGPT como analisador externo de vagas** e a integração com o **Muse para registros operacionais de candidaturas**, com importação JSON individual e em lote. Os [contratos de importação](contracts/README.md) documentam os formatos e as regras propostas; essas integrações ainda não estão implementadas.
 
-A [arquitetura do MVP](docs/architecture.md) propõe um monólito modular com REST API. A [modelagem do banco](docs/database-design.md) documenta entidades, isolamento por usuário e regras de importação. Ambos são projetos para implementação futura.
+A [arquitetura do MVP](docs/architecture.md) propõe um monólito modular com REST API. A [modelagem do banco](docs/database-design.md) documenta entidades, isolamento por usuário e regras de importação. O bootstrap implementa somente a base do backend e a tabela `users`; os demais módulos e tabelas permanecem planejados.
 
 ## Problema que o projeto busca resolver
 
@@ -46,7 +46,7 @@ Todos os itens a seguir fazem parte do planejamento; não representam funcionali
 
 ## Tecnologias utilizadas
 
-**Stack planejada** — a adoção e a integração destas tecnologias ocorrerão ao longo do desenvolvimento.
+**Stack do MVP** — o backend inicial utiliza Java 21, Spring Boot 3.5.16, Maven 3.9.11 via Wrapper 3.3.4, Spring Data JPA, Bean Validation, PostgreSQL 17, Flyway e Actuator. React, TypeScript e as integrações funcionais permanecem planejados. O Spring Boot gerencia as versões das dependências do backend.
 
 ![Java 21](https://img.shields.io/badge/Java-21-ED8B00?style=flat-square)
 ![Spring Boot](https://img.shields.io/badge/Spring_Boot-6DB33F?style=flat-square&logo=springboot&logoColor=white)
@@ -83,16 +83,84 @@ A análise no ChatGPT é uma etapa externa à plataforma. O fluxo planejado util
 
 ## Status de desenvolvimento
 
-O projeto está em **fase inicial de estruturação do repositório e documentação da proposta**. A aplicação, a extensão e as funcionalidades listadas ainda serão implementadas.
+O projeto possui um **backend inicial executável**, sem autenticação ou API de usuários. A extensão, o frontend, as importações e as funcionalidades de carreira ainda serão implementados.
 
 Prioridades previstas:
 
-- [x] Definir os contratos JSON e a modelagem de dados do MVP (documentados; importação e persistência ainda não implementadas).
+- [x] Definir os contratos JSON e a modelagem de dados do MVP (documentados; importação e demais entidades ainda não implementadas).
+- [x] Inicializar o backend, PostgreSQL local, migration de `users` e endpoint de saúde.
 - [ ] Estruturar o backend e a persistência das candidaturas.
 - [ ] Desenvolver a importação e as interfaces de acompanhamento.
 - [ ] Evoluir os indicadores, as análises e a extensão de navegador.
 
-As instruções de instalação e execução serão adicionadas quando houver uma versão executável validada.
+## Executar o backend localmente
+
+Pré-requisitos: **JDK 21** no `JAVA_HOME`/`PATH`, Docker com Compose v2 e suporte a contêineres Linux, além de acesso à internet no primeiro build para baixar Maven, dependências e imagens. Não é necessário instalar Maven separadamente. No Windows, inicie o Docker Desktop antes de continuar.
+
+### 1. Configurar o ambiente
+
+Na raiz do repositório, copie o exemplo sem sobrescrever um `.env` já existente e substitua `POSTGRES_PASSWORD` por uma senha de desenvolvimento escolhida localmente. O exemplo contém apenas um marcador, não uma credencial real.
+
+Windows (PowerShell):
+
+```powershell
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+notepad .env
+docker compose up -d --wait postgres
+```
+
+Linux/macOS:
+
+```sh
+[ -f .env ] || cp .env.example .env
+# Edite .env e substitua POSTGRES_PASSWORD antes de subir o banco.
+docker compose up -d --wait postgres
+```
+
+Use entradas simples `KEY=value`, sem aspas ou expressões de shell, conforme o exemplo. O Compose lê `.env`; o Spring Boot também o lê como propriedades quando executado da raiz ou de `backend/`. Variáveis de ambiente do processo podem substituir os valores. Configure `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_HOST`, `POSTGRES_PORT` e, opcionalmente, `BACKEND_PORT`.
+
+O serviço PostgreSQL usa `postgres:17-alpine`, publica a porta somente em `127.0.0.1` e mantém os dados em volume nomeado. Alterar credenciais no `.env` não altera usuários de um volume já inicializado. O backend roda no JDK local; não há contêiner do backend nesta etapa.
+
+### 2. Compilar e iniciar
+
+Windows (PowerShell):
+
+```powershell
+Set-Location backend
+.\mvnw.cmd clean package
+.\mvnw.cmd spring-boot:run
+```
+
+Linux/macOS:
+
+```sh
+cd backend
+./mvnw clean package
+./mvnw spring-boot:run
+```
+
+O Wrapper verifica o SHA-256 da distribuição Maven. O Flyway aplica `V1__create_users.sql` antes da inicialização JPA; Hibernate usa `ddl-auto=validate`, sem criar tabelas. Somente `users` é tabela de domínio; `flyway_schema_history` é a tabela técnica do Flyway. A entidade fica em `com.tallyjob.identity.internal`, com pacotes reservados aos demais módulos e sem endpoints de dados pessoais.
+
+### 3. Conferir a saúde e encerrar
+
+Em outro terminal, com a configuração padrão:
+
+```powershell
+Invoke-RestMethod http://127.0.0.1:8080/actuator/health
+```
+
+Ou `curl http://127.0.0.1:8080/actuator/health` no Linux/macOS. A resposta esperada é `{"status":"UP"}`, sem detalhes internos. Apenas `health` está exposto pelo Actuator; a aplicação escuta em `127.0.0.1` por padrão. Encerre o backend com `Ctrl+C` e execute `docker compose down` na raiz para parar o banco preservando o volume.
+
+### Testes
+
+Na pasta `backend/`, execute:
+
+| Verificação | Windows (PowerShell) | Linux/macOS |
+| --- | --- | --- |
+| Testes unitários, sem Docker | `.\mvnw.cmd test` | `./mvnw test` |
+| Build e todos os testes, com Docker | `.\mvnw.cmd clean verify` | `./mvnw clean verify` |
+
+Os testes de integração `*IT` usam Maven Failsafe e Testcontainers com PostgreSQL 17 descartável, independente do volume local e das credenciais de `.env`. Verificam inicialização, conexão, Flyway, tipos/restrições de `users`, persistência JPA, versão otimista, endpoint de saúde e ausência de endpoints de usuários. `verify` exige Docker disponível e não ignora automaticamente testes indisponíveis; `package` executa os unitários e empacota, mas não executa os testes de integração. A suíte não usa banco em memória como substituto do PostgreSQL.
 
 ## Licença MIT
 
