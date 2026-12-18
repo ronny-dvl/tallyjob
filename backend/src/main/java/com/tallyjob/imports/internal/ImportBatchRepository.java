@@ -6,4 +6,5 @@ import java.util.UUID;
 
 public interface ImportBatchRepository extends UserScopedRepository<ImportBatch> {
     Optional<ImportBatch> findByUserIdAndFileSha256(UUID userId, String fileSha256);
+    java.util.List<ImportBatch> findAllByUserIdAndContractTypeAndExternalBatchId(UUID userId, ContractType contractType, String externalBatchId);
 }

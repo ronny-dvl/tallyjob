@@ -5,7 +5,7 @@
 ![Status: em desenvolvimento](https://img.shields.io/badge/status-em_desenvolvimento-yellow?style=flat-square)
 [![Licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-blue?style=flat-square)](LICENSE)
 
-> 🚧 **Projeto em desenvolvimento.** O backend possui a persistência das nove entidades do MVP e endpoint de saúde. Os processadores JSON, serviços de carreira, autenticação e interface ainda são planejados.
+> 🚧 **Projeto em desenvolvimento.** O backend possui persistência das nove entidades, recepção/validação interna de arquivos JSON e endpoint de saúde. Aplicação dos registros ao domínio, autenticação e interface ainda são planejadas.
 
 [Sobre](#sobre-o-projeto) · [Objetivos](#objetivos) · [Funcionalidades](#funcionalidades-planejadas) · [Tecnologias](#tecnologias-utilizadas) · [Fluxo](#fluxo-de-funcionamento) · [Status](#status-de-desenvolvimento)
 
@@ -13,9 +13,9 @@
 
 O **Tallyjob** é uma plataforma pessoal de inteligência de carreira, análise de oportunidades profissionais e gerenciamento de candidaturas. Sua proposta é reunir informações sobre vagas, currículos e processos seletivos em um único lugar, apoiando decisões mais informadas durante a busca por oportunidades.
 
-O projeto prevê o uso do **ChatGPT como analisador externo de vagas** e a integração com o **Muse para registros operacionais de candidaturas**, com importação JSON individual e em lote. Os [contratos de importação](contracts/README.md) documentam os formatos e as regras propostas; essas integrações ainda não estão implementadas.
+O projeto prevê o uso do **ChatGPT como analisador externo de vagas** e do **Muse para registros operacionais de candidaturas**, com JSON individual e em lote. Os [contratos de importação](contracts/README.md) definem os formatos; a [recepção e validação interna](docs/json-import-validation.md) já está implementada. A aplicação desses registros às vagas e candidaturas ainda será desenvolvida.
 
-A [arquitetura do MVP](docs/architecture.md) propõe um monólito modular com REST API. A [modelagem do banco](docs/database-design.md) documenta entidades, isolamento por usuário e regras de importação. A camada de persistência está implementada, incluindo análises, lotes, itens e histórico; os serviços de negócio, importadores e APIs de domínio permanecem planejados.
+A [arquitetura do MVP](docs/architecture.md) propõe um monólito modular com REST API. A [modelagem do banco](docs/database-design.md) documenta entidades, isolamento por usuário e regras de importação. A persistência e a recepção com validação estão implementadas; processamento de domínio e APIs de negócio permanecem planejados.
 
 ## Problema que o projeto busca resolver
 
@@ -91,6 +91,7 @@ Prioridades previstas:
 - [x] Inicializar o backend, PostgreSQL local, migration de `users` e endpoint de saúde.
 - [x] Implementar a persistência de vagas, currículos, versões e candidaturas, com referências por usuário.
 - [x] Persistir lotes, itens, snapshots de análise e histórico das candidaturas.
+- [x] Receber e validar arquivos JSON do ChatGPT e Muse, com hashes e idempotência por usuário.
 - [ ] Implementar serviços de negócio e gravação transacional dos efeitos das importações.
 - [ ] Desenvolver a importação e as interfaces de acompanhamento.
 - [ ] Evoluir os indicadores, as análises e a extensão de navegador.
@@ -145,7 +146,9 @@ O Wrapper verifica o SHA-256 da distribuição Maven. O Flyway aplica V1–V9 an
 
 As leituras dos novos repositórios exigem `user_id`; FKs compostas impedem associações entre proprietários e há uma candidatura por usuário/vaga. Identidades são rejeitadas, sem truncamento, acima de 255 bytes UTF-8 (`external_id`), 2048 bytes (`canonical_url`) e 128 bytes (`external_ref`, também na referência de currículo usado). Versões de currículo são imutáveis no JPA; datas desconhecidas e versões não identificadas permanecem nulas. Autenticação, canonicalização, revisão de conflitos e importação ainda não foram implementadas.
 
-As novas tabelas preservam payload original e proposta normalizada separadamente em JSONB. Hashes SHA-256 devem ser fornecidos em hexadecimal minúsculo; há unicidade por usuário/arquivo e por usuário/efeito somente em itens `IMPORTED`. Triggers protegem as fontes originais, o estado terminal importado e a imutabilidade de análises/histórico. A persistência distingue itens inválidos, em revisão, duplicados e simulados, mas não lê arquivos, calcula hashes, cria análises ou processa candidaturas automaticamente.
+As novas tabelas preservam payload original e proposta normalizada separadamente em JSONB. A recepção interna calcula hashes SHA-256 dos bytes originais e do JSON canonicalizado com precisão arbitrária, validando os schemas pelo NetworkNT 1.5.9. Há unicidade por usuário/arquivo e por usuário/efeito aplicado. Triggers protegem as fontes originais, itens importados e snapshots. O serviço não cria vagas, candidaturas, análises ou histórico automaticamente.
+
+Limites de recepção: 5 MiB por arquivo, 500 registros Muse, 255 bytes UTF-8 no ID externo do lote e profundidade 128, com rejeição de chaves duplicadas. Os bytes aceitos são preservados em `.tallyjob/imports` (ou `TALLYJOB_IMPORT_STORAGE`), ignorado pelo Git e sem exposição HTTP. O [guia de validação](docs/json-import-validation.md) descreve a API interna, estados, canonicalização, limites adicionais e casos encaminhados à revisão. Ainda não existe endpoint de upload.
 
 ### 3. Conferir a saúde e encerrar
 
@@ -167,6 +170,8 @@ Na pasta `backend/`, execute:
 | Build e todos os testes, com Docker | `.\mvnw.cmd clean verify` | `./mvnw clean verify` |
 
 Os testes de integração `*IT` usam Maven Failsafe e Testcontainers com PostgreSQL 17 descartável, independente do volume local e das credenciais de `.env`. Verificam Flyway V1–V9 e atualização desde V5, JPA, JSONB, datas, concorrência otimista, limites ASCII/multibyte, duplicidades, referências entre usuários, currículo/versão, índices e imutabilidade por SQL. Incluem disputa concorrente pelo mesmo hash de efeito, preservação de fontes, estados de importação, endpoint de saúde e ausência de APIs de domínio. `verify` exige Docker disponível e não ignora automaticamente testes indisponíveis; `package` executa os unitários e empacota, mas não executa os testes de integração. A suíte não usa banco em memória como substituto do PostgreSQL.
+
+A suíte também cobre os dois schemas com formatos habilitados, hashes determinísticos sem perda numérica, arquivos inválidos, lotes parcialmente válidos, limites, armazenamento dos bytes originais, recepções concorrentes e ausência de efeitos nas tabelas de domínio. As cópias classpath dos contratos são conferidas contra os arquivos originais.
 
 ## Licença MIT
 
