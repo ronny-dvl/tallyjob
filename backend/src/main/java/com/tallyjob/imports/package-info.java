@@ -1,2 +1,2 @@
-/** Future import validation and provenance module; no importer is implemented. */
+/** Owner-scoped batch/item persistence and provenance; no JSON processor is implemented. */
 package com.tallyjob.imports;

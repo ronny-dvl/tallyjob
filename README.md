@@ -5,7 +5,7 @@
 ![Status: em desenvolvimento](https://img.shields.io/badge/status-em_desenvolvimento-yellow?style=flat-square)
 [![Licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-blue?style=flat-square)](LICENSE)
 
-> 🚧 **Projeto em desenvolvimento.** O backend possui persistência de usuários, vagas, currículos, versões e candidaturas, além de endpoint de saúde. Os fluxos de carreira, importação e interface descritos abaixo ainda são planejados.
+> 🚧 **Projeto em desenvolvimento.** O backend possui a persistência das nove entidades do MVP e endpoint de saúde. Os processadores JSON, serviços de carreira, autenticação e interface ainda são planejados.
 
 [Sobre](#sobre-o-projeto) · [Objetivos](#objetivos) · [Funcionalidades](#funcionalidades-planejadas) · [Tecnologias](#tecnologias-utilizadas) · [Fluxo](#fluxo-de-funcionamento) · [Status](#status-de-desenvolvimento)
 
@@ -15,7 +15,7 @@ O **Tallyjob** é uma plataforma pessoal de inteligência de carreira, análise 
 
 O projeto prevê o uso do **ChatGPT como analisador externo de vagas** e a integração com o **Muse para registros operacionais de candidaturas**, com importação JSON individual e em lote. Os [contratos de importação](contracts/README.md) documentam os formatos e as regras propostas; essas integrações ainda não estão implementadas.
 
-A [arquitetura do MVP](docs/architecture.md) propõe um monólito modular com REST API. A [modelagem do banco](docs/database-design.md) documenta entidades, isolamento por usuário e regras de importação. A persistência principal está implementada; análises, lotes, itens e histórico, assim como os serviços de negócio e APIs de domínio, permanecem planejados.
+A [arquitetura do MVP](docs/architecture.md) propõe um monólito modular com REST API. A [modelagem do banco](docs/database-design.md) documenta entidades, isolamento por usuário e regras de importação. A camada de persistência está implementada, incluindo análises, lotes, itens e histórico; os serviços de negócio, importadores e APIs de domínio permanecem planejados.
 
 ## Problema que o projeto busca resolver
 
@@ -87,10 +87,11 @@ O projeto possui um **backend inicial executável**, sem autenticação ou API d
 
 Prioridades previstas:
 
-- [x] Definir os contratos JSON e a modelagem de dados do MVP (documentados; importação e demais entidades ainda não implementadas).
+- [x] Definir os contratos JSON e a modelagem de dados do MVP (processamento das importações ainda não implementado).
 - [x] Inicializar o backend, PostgreSQL local, migration de `users` e endpoint de saúde.
 - [x] Implementar a persistência de vagas, currículos, versões e candidaturas, com referências por usuário.
-- [ ] Implementar serviços de negócio e histórico das candidaturas.
+- [x] Persistir lotes, itens, snapshots de análise e histórico das candidaturas.
+- [ ] Implementar serviços de negócio e gravação transacional dos efeitos das importações.
 - [ ] Desenvolver a importação e as interfaces de acompanhamento.
 - [ ] Evoluir os indicadores, as análises e a extensão de navegador.
 
@@ -140,9 +141,11 @@ cd backend
 ./mvnw spring-boot:run
 ```
 
-O Wrapper verifica o SHA-256 da distribuição Maven. O Flyway aplica as migrations V1–V5 antes da inicialização JPA; Hibernate usa `ddl-auto=validate`, sem criar tabelas. As tabelas de domínio são `users`, `jobs`, `resumes`, `resume_versions` e `applications`; `flyway_schema_history` é a tabela técnica do Flyway. A V1 original permanece intacta. Entidades e repositórios ficam nos pacotes `internal` dos módulos de identidade, oportunidades, currículos e candidaturas, sem controllers ou APIs de domínio.
+O Wrapper verifica o SHA-256 da distribuição Maven. O Flyway aplica V1–V9 antes da inicialização JPA; Hibernate usa `ddl-auto=validate`, sem criar tabelas. As nove tabelas de domínio são `users`, `jobs`, `resumes`, `resume_versions`, `applications`, `import_batches`, `import_items`, `job_analyses` e `application_history`; `flyway_schema_history` é técnica. V1–V5 permanecem intactas. Entidades e repositórios ficam nos pacotes `internal` dos módulos, sem controllers ou APIs de domínio.
 
 As leituras dos novos repositórios exigem `user_id`; FKs compostas impedem associações entre proprietários e há uma candidatura por usuário/vaga. Identidades são rejeitadas, sem truncamento, acima de 255 bytes UTF-8 (`external_id`), 2048 bytes (`canonical_url`) e 128 bytes (`external_ref`, também na referência de currículo usado). Versões de currículo são imutáveis no JPA; datas desconhecidas e versões não identificadas permanecem nulas. Autenticação, canonicalização, revisão de conflitos e importação ainda não foram implementadas.
+
+As novas tabelas preservam payload original e proposta normalizada separadamente em JSONB. Hashes SHA-256 devem ser fornecidos em hexadecimal minúsculo; há unicidade por usuário/arquivo e por usuário/efeito somente em itens `IMPORTED`. Triggers protegem as fontes originais, o estado terminal importado e a imutabilidade de análises/histórico. A persistência distingue itens inválidos, em revisão, duplicados e simulados, mas não lê arquivos, calcula hashes, cria análises ou processa candidaturas automaticamente.
 
 ### 3. Conferir a saúde e encerrar
 
@@ -163,7 +166,7 @@ Na pasta `backend/`, execute:
 | Testes unitários, sem Docker | `.\mvnw.cmd test` | `./mvnw test` |
 | Build e todos os testes, com Docker | `.\mvnw.cmd clean verify` | `./mvnw clean verify` |
 
-Os testes de integração `*IT` usam Maven Failsafe e Testcontainers com PostgreSQL 17 descartável, independente do volume local e das credenciais de `.env`. Verificam inicialização, Flyway V1–V5, persistência JPA, JSONB, datas, concorrência otimista, limites ASCII/multibyte, duplicidades, referências entre usuários, currículo/versão, índices, endpoint de saúde e ausência de APIs de domínio. `verify` exige Docker disponível e não ignora automaticamente testes indisponíveis; `package` executa os unitários e empacota, mas não executa os testes de integração. A suíte não usa banco em memória como substituto do PostgreSQL.
+Os testes de integração `*IT` usam Maven Failsafe e Testcontainers com PostgreSQL 17 descartável, independente do volume local e das credenciais de `.env`. Verificam Flyway V1–V9 e atualização desde V5, JPA, JSONB, datas, concorrência otimista, limites ASCII/multibyte, duplicidades, referências entre usuários, currículo/versão, índices e imutabilidade por SQL. Incluem disputa concorrente pelo mesmo hash de efeito, preservação de fontes, estados de importação, endpoint de saúde e ausência de APIs de domínio. `verify` exige Docker disponível e não ignora automaticamente testes indisponíveis; `package` executa os unitários e empacota, mas não executa os testes de integração. A suíte não usa banco em memória como substituto do PostgreSQL.
 
 ## Licença MIT
 

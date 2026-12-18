@@ -1,6 +1,6 @@
 # Modelagem do banco do MVP
 
-**Modelo do MVP para PostgreSQL, parcialmente implementado.** As migrations V1–V5 e entidades JPA cobrem `users`, `jobs`, `resumes`, `resume_versions` e `applications`. As outras quatro entidades e os fluxos operacionais permanecem planejados. Referências: [arquitetura](architecture.md) e [contratos de importação](../contracts/README.md).
+**Camada de persistência do MVP implementada em PostgreSQL.** V1–V9 e as entidades JPA cobrem as nove tabelas abaixo. Processamento de arquivos, serviços operacionais e autenticação permanecem planejados. Referências: [arquitetura](architecture.md) e [contratos de importação](../contracts/README.md).
 
 ## Convenções e isolamento
 
@@ -190,10 +190,20 @@ FKs não ganham índice automaticamente no PostgreSQL. As colunas de referência
 | `jobs.canonical_url` | 2048 |
 | `resumes.external_ref` | 128 |
 | `applications.used_resume_external_ref` | 128, mesma referência lógica de currículo |
+| `job_analyses.recommended_resume_external_ref` | 128, mesma referência lógica de currículo |
 
 As colunas continuam `text`, com `CHECK` usando `octet_length(convert_to(campo, 'UTF8'))` e rejeição de identidades vazias. Não usar `varchar(n)`, que mede caracteres, como substituto desses limites; não truncar ou cortar valores para caber. Violações retornam erro de integridade no PostgreSQL e deverão ser encaminhadas à revisão pelo importador futuro. Os testes cobrem valores ASCII e multibyte exatamente no limite e acima dele. Canonicalização e resolução de conflitos não são executadas pelas entidades ou repositórios.
 
-Os repositórios atuais exigem proprietário nas leituras e não expõem `findById`, `findAll` ou exclusões globais. UUIDs relacionam módulos sem carregar entidades de outro módulo; FKs compostas garantem proprietário comum e vínculo entre versão e currículo. `resume_versions` usa mapeamento JPA imutável, sem setters ou versionamento otimista; agregados mutáveis usam `@Version`. Isso não substitui autenticação, nem protege acessos SQL administrativos. Histórico e importações ainda não estão implementados.
+Os repositórios exigem proprietário nas leituras e não expõem `findById`, `findAll` ou exclusões globais. UUIDs relacionam módulos sem carregar entidades de outro módulo; FKs compostas garantem proprietário comum e vínculo entre versão e currículo. Versões, análises e histórico usam mapeamento JPA imutável; agregados mutáveis usam `@Version`. Isso não substitui autenticação nem RLS. A persistência está pronta, mas serviços de histórico/importação ainda não estão implementados.
+
+### Garantias adicionais de V6–V9
+
+- `file_sha256` e `effect_key` aceitam exatamente 64 caracteres hexadecimais minúsculos. A representação única evita contornar a deduplicação variando caixa. O backend desta etapa recebe esses valores, sem implementar leitura, canonicalização ou cálculo de hashes dos arquivos/registros.
+- Um mesmo arquivo por usuário é rejeitado pela chave única do lote. Um efeito só pode ser reivindicado por um item `IMPORTED` por usuário, inclusive sob concorrência. Outras tentativas podem coexistir; uma duplicata deve apontar para item já importado, com mesmo proprietário e hash, sem autorreferência. O estado `IMPORTED` é terminal: updates e deletes são bloqueados no banco, preservando sua chave de idempotência.
+- Triggers bloqueiam alterações de identidade, hash, payload e metadados de origem do lote/item. Tipo/versão identificados do lote e resultados de validação podem evoluir explicitamente; propostas de normalização e decisões de revisão ficam separadas. Corrigir fatos de origem imutáveis, inclusive `simulated` e `declared_status`, exige um novo item corrigido, preservando a revisão do original. JSONB preserva o valor JSON, não sua formatação ou ordem de chaves; `raw_storage_key` reserva a referência privada aos bytes originais, cujo armazenamento ainda não está implementado.
+- Lotes `UNKNOWN` ou com envelope não validado não admitem novos itens `IMPORTED`; lotes desconhecidos não podem assumir estados de processamento/conclusão. Não há processamento automático: o fluxo de revisão, a classificação de erros e a transação de efeitos ainda serão implementados. Itens simulados não podem vincular vagas/candidaturas reais; ausência da flag não autoriza importação.
+- Além das FKs da modelagem, `(user_id, import_item_id, job_id)` em análises referencia a mesma vaga do item; `(user_id, import_item_id, application_id)` no histórico referencia a mesma candidatura do item. As chaves únicas auxiliares em itens suportam essas referências. Uma correção que mude essas identidades exige outro item/snapshot.
+- Snapshots e histórico não aceitam `UPDATE` ou `DELETE`, inclusive por SQL normal. Correções são novos registros; não há timestamps ou scores de fatos preenchidos por padrão. Campos opcionais ficam nulos e `created_at` representa apenas persistência. A aplicação de cada item pode gerar um único evento consolidado por candidatura.
 
 ## Cardinalidades
 
@@ -249,4 +259,4 @@ Contar candidaturas pela linha única de `applications`, nunca por lotes, itens,
 
 ## Próximas etapas de persistência
 
-Implementar as tabelas restantes e seus serviços transacionais de histórico/importação. Definir canonicalizadores, retenção privada dos arquivos, política de exclusão por usuário, autenticação e gestão do catálogo de currículos. Formalizar hash canônico, confirmação operacional, reconciliação de datas e critérios de seleção de snapshot para leitura. O modelo não fecha unidade monetária ou precisão de `analyzedAt` que os contratos deixam ambíguas.
+Implementar os serviços transacionais de histórico/importação e armazenamento privado de arquivos. Definir canonicalizadores, retenção, política de exclusão por usuário compatível com os registros protegidos, autenticação e gestão do catálogo de currículos. Formalizar a geração do hash canônico, confirmação operacional, reconciliação de datas e critérios de seleção de snapshot para leitura. O modelo não fecha unidade monetária ou precisão de `analyzedAt` que os contratos deixam ambíguas.
