@@ -50,10 +50,10 @@ Permanecem fora da validação estrutural: evidências verdadeiras, consentiment
 
 ### Verificação reproduzível
 
-Requer Python e a biblioteca de validação `jsonschema` (`>=4.18,<5`) com o extra `format-nongpl` para as dependências de verificação de formatos. Instale-a no ambiente de validação escolhido:
+Requer Python e as dependências declaradas em [requirements-dev.txt](requirements-dev.txt), incluindo `jsonschema` com o extra `format-nongpl` para a verificação de formatos. Instale-as no ambiente de validação escolhido:
 
 ```sh
-python -m pip install "jsonschema[format-nongpl]>=4.18,<5"
+python -m pip install -r contracts/requirements-dev.txt
 python -m unittest discover -s contracts/tests -p "test_*.py" -v
 ```
 
