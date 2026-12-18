@@ -1,2 +1,2 @@
-/** Future opportunity module; no domain implementation in the bootstrap. */
+/** Opportunity module with owner-scoped persistence; workflows remain future work. */
 package com.tallyjob.opportunity;

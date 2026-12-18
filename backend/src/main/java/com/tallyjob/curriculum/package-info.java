@@ -1,2 +1,2 @@
-/** Future logical resume and immutable resume version module. */
+/** Owner-scoped logical resume persistence and immutable resume versions. */
 package com.tallyjob.curriculum;

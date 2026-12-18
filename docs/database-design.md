@@ -1,6 +1,6 @@
 # Modelagem do banco do MVP
 
-**Modelo proposto para PostgreSQL; ainda não implementado.** Abrange nove entidades, sem DDL ou migrations nesta etapa. Referências: [arquitetura](architecture.md) e [contratos de importação](../contracts/README.md).
+**Modelo do MVP para PostgreSQL, parcialmente implementado.** As migrations V1–V5 e entidades JPA cobrem `users`, `jobs`, `resumes`, `resume_versions` e `applications`. As outras quatro entidades e os fluxos operacionais permanecem planejados. Referências: [arquitetura](architecture.md) e [contratos de importação](../contracts/README.md).
 
 ## Convenções e isolamento
 
@@ -180,7 +180,20 @@ Além das PKs e `UNIQUE (user_id, id)` comuns, prever os seguintes índices B-tr
 | import_items | `UNIQUE (user_id, batch_id, item_number)`; `UNIQUE (user_id, effect_key)` parcial somente em `status = 'IMPORTED'`; índices `(user_id, batch_id, status)`, `(user_id, effect_key)`, `(user_id, job_id)`, `(user_id, application_id)`, `(user_id, duplicate_of_item_id)`. |
 | application_history | Índice `(user_id, application_id, created_at, id)` e `(user_id, import_item_id)`; `UNIQUE (user_id, application_id, import_item_id)` parcial quando item não nulo, com um evento consolidado por aplicação do item. |
 
-FKs não ganham índice automaticamente no PostgreSQL. As colunas de referência estão cobertas pelos prefixos dos índices acima; consultas de JSONB sem predicado de contenção exigirão avaliar outro índice, não indexar todo payload indiscriminadamente. Identificadores textuais e URLs usados em chaves precisam de limites operacionais definidos antes das migrations, com revisão em vez de truncamento silencioso.
+FKs não ganham índice automaticamente no PostgreSQL. As colunas de referência estão cobertas pelos prefixos dos índices acima; consultas de JSONB sem predicado de contenção exigirão avaliar outro índice, não indexar todo payload indiscriminadamente.
+
+### Limites de identidade implementados
+
+| Campo | Limite em bytes UTF-8 |
+| --- | --- |
+| `jobs.external_id` | 255 |
+| `jobs.canonical_url` | 2048 |
+| `resumes.external_ref` | 128 |
+| `applications.used_resume_external_ref` | 128, mesma referência lógica de currículo |
+
+As colunas continuam `text`, com `CHECK` usando `octet_length(convert_to(campo, 'UTF8'))` e rejeição de identidades vazias. Não usar `varchar(n)`, que mede caracteres, como substituto desses limites; não truncar ou cortar valores para caber. Violações retornam erro de integridade no PostgreSQL e deverão ser encaminhadas à revisão pelo importador futuro. Os testes cobrem valores ASCII e multibyte exatamente no limite e acima dele. Canonicalização e resolução de conflitos não são executadas pelas entidades ou repositórios.
+
+Os repositórios atuais exigem proprietário nas leituras e não expõem `findById`, `findAll` ou exclusões globais. UUIDs relacionam módulos sem carregar entidades de outro módulo; FKs compostas garantem proprietário comum e vínculo entre versão e currículo. `resume_versions` usa mapeamento JPA imutável, sem setters ou versionamento otimista; agregados mutáveis usam `@Version`. Isso não substitui autenticação, nem protege acessos SQL administrativos. Histórico e importações ainda não estão implementados.
 
 ## Cardinalidades
 
@@ -234,6 +247,6 @@ Lote inválido pode ter zero itens. Cada candidatura tem ao menos um evento por 
 
 Contar candidaturas pela linha única de `applications`, nunca por lotes, itens, snapshots ou eventos. Separar métricas de origem (`jobs.source_platform`), candidatura (`application_platform`), assistência (`assisted_ai_provider`) e autoria (`application_actor`, com grupo desconhecido). Agrupar por currículo usado; versão desconhecida permanece categoria desconhecida. Simulações e itens pendentes/rejeitados não entram nos indicadores reais. Datas nulas ficam sem período conhecido, sem usar data da importação como substituta. Evitar multiplicação de contagens em joins com análises ou histórico.
 
-## Antes das migrations
+## Próximas etapas de persistência
 
-Definir canonicalizadores e limites de identidade, retenção privada dos arquivos, política de exclusão por usuário, autenticação e catálogo de currículos. Formalizar hash canônico e testes de concorrência, confirmação operacional, reconciliação de datas e critérios de seleção de snapshot para leitura. O modelo não fecha unidade monetária ou precisão de `analyzedAt` que os contratos deixam ambíguas.
+Implementar as tabelas restantes e seus serviços transacionais de histórico/importação. Definir canonicalizadores, retenção privada dos arquivos, política de exclusão por usuário, autenticação e gestão do catálogo de currículos. Formalizar hash canônico, confirmação operacional, reconciliação de datas e critérios de seleção de snapshot para leitura. O modelo não fecha unidade monetária ou precisão de `analyzedAt` que os contratos deixam ambíguas.
