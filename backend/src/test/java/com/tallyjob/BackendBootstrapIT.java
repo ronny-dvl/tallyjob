@@ -56,15 +56,17 @@ class BackendBootstrapIT {
     }
 
     @Test
-    void flywayCreatesOnlyUsersAndItsTechnicalHistoryAndIsRepeatable() {
-        assertThat(flyway.info().current().getVersion().toString()).isEqualTo("1");
+    void flywayCreatesCoreTablesAndItsTechnicalHistoryAndIsRepeatable() {
+        assertThat(flyway.info().current().getVersion().toString()).isEqualTo("5");
+        assertThat(flyway.info().applied()).hasSize(5);
         assertThat(flyway.info().pending()).isEmpty();
         assertThat(flyway.migrate().migrationsExecuted).isZero();
         List<String> tables = jdbc.queryForList("""
                 SELECT table_name FROM information_schema.tables
                 WHERE table_schema = 'public' AND table_type = 'BASE TABLE'
                 """, String.class);
-        assertThat(tables).containsExactlyInAnyOrder("users", "flyway_schema_history");
+        assertThat(tables).containsExactlyInAnyOrder(
+                "users", "jobs", "resumes", "resume_versions", "applications", "flyway_schema_history");
     }
 
     @Test
@@ -126,7 +128,8 @@ class BackendBootstrapIT {
         assertThat(health.getBody()).isNotNull();
         assertThat(health.getBody().size()).isEqualTo(1);
         assertThat(health.getBody().path("status").asText()).isEqualTo("UP");
-        for (String path : List.of("/users", "/api/users", "/actuator/env", "/actuator/mappings")) {
+        for (String path : List.of("/users", "/api/users", "/jobs", "/applications", "/resumes",
+                "/actuator/env", "/actuator/mappings")) {
             assertThat(http.getForEntity(path, String.class).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
         }
     }

@@ -1,6 +1,6 @@
 # Arquitetura do MVP
 
-**Decisão de projeto; ainda não implementada.** O MVP será um monólito modular: um backend implantável, com módulos de domínio separados, uma REST API e um banco PostgreSQL. A modelagem está em [database-design.md](database-design.md); os formatos externos estão em [contracts](../contracts/README.md).
+**Arquitetura alvo do MVP, parcialmente implementada.** O monólito modular já possui backend executável e persistência de usuários, vagas, currículos, versões e candidaturas em PostgreSQL. APIs de domínio e os fluxos abaixo permanecem planejados. A modelagem está em [database-design.md](database-design.md); os formatos externos estão em [contracts](../contracts/README.md).
 
 ## Componentes
 
@@ -9,7 +9,7 @@
 | Backend | Java 21, Spring Boot e Maven; serviços de aplicação delimitam transações e coordenam os módulos. |
 | Persistência | Spring Data JPA e PostgreSQL; UUID gerado pela aplicação para identificadores internos. Flyway versionará o schema; JPA deverá validá-lo, sem criar ou atualizar tabelas automaticamente. |
 | Interface | React e TypeScript, consumindo a REST API com DTOs próprios. Entidades JPA e payloads externos não serão o contrato público da API. |
-| Desenvolvimento local | Docker Compose para PostgreSQL e backend; frontend poderá usar seu servidor de desenvolvimento. Configuração local por ambiente, volume persistente do banco e verificação de saúde. Compose e instruções executáveis serão criados em etapa futura. |
+| Desenvolvimento local | Compose já executa PostgreSQL com volume persistente e healthcheck; o backend roda no JDK local. Contêiner do backend e frontend permanecem futuros. Configuração por ambiente e comandos no README. |
 | Assistência externa | ChatGPT e Muse fornecem arquivos de entrada; o MVP não depende de chamadas automáticas a essas IAs nem executa candidaturas. |
 
 ## Módulos do backend
@@ -47,4 +47,8 @@ Retentativas usam hashes, unicidade e transações; não apenas verificações p
 
 ## Limites desta etapa
 
-Autenticação concreta, limites operacionais, canonicalizadores por plataforma e biblioteca Java de JSON Schema deverão ser escolhidos na implementação. Detalhes não formalizados dos contratos continuam preservados como dados de origem. Nenhum backend, frontend, migration, arquivo Compose ou dado pessoal é entregue nesta etapa.
+Os módulos de oportunidades, currículos e candidaturas contêm entidades, enums e repositórios em seus pacotes `internal`. `shared.persistence` fornece UUID, proprietário imutável, timestamps, versionamento dos agregados mutáveis e uma interface de repositório sem consultas globais ou operações de exclusão. As referências entre módulos são UUIDs; integridade de proprietário e currículo/versão é imposta pelas FKs compostas no banco.
+
+Repositórios são uma API interna para futuros serviços confiáveis, não uma fronteira de autenticação. Ainda não há autenticação, RLS, controllers, importador ou histórico operacional; os testes fornecem proprietários sintéticos explicitamente. Atualizações de processo com histórico serão responsabilidade dos futuros serviços, antes de expor funcionalidades de candidatura.
+
+Os limites de identidade estão definidos na modelagem. Canonicalizadores por plataforma, demais limites operacionais e biblioteca Java de JSON Schema ainda serão escolhidos. Nenhum contrato JSON foi alterado e nenhuma credencial ou dado pessoal integra esta implementação.
