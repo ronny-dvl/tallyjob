@@ -141,6 +141,39 @@ class JsonImportReceptionIT {
     }
 
     @Test
+    void unrepresentableSchemaVersionsAreArchivedAndPersistedForReviewWithNullProjection() throws Exception {
+        for (boolean chat : new boolean[]{true, false}) {
+            for (String escaped : List.of("\\u0000", "\\ud800", "\\udc00")) {
+                ObjectNode root = chat ? chatgpt() : muse(museItem());
+                ObjectNode metadata = chat ? (ObjectNode) root.path("metadata") : root;
+                metadata.set("schemaVersion", ImportJson.parse(("\"1.0" + escaped + "\"").getBytes(StandardCharsets.UTF_8)));
+                byte[] original = bytes(root);
+                var receipt = receive(user, original);
+                ImportBatch batch = batches.findByUserIdAndId(user, receipt.batchId()).orElseThrow();
+                assertThat(receipt.status()).isEqualTo("REVIEW");
+                assertThat(receipt.contractType()).isEqualTo("UNKNOWN");
+                assertThat(receipt.itemCount()).isZero();
+                assertThat(batch.getSchemaVersion()).isNull();
+                assertThat(batch.getEnvelope()).isNull();
+                assertThat(batch.getValidationErrors().toString()).contains("JSONB_UNREPRESENTABLE");
+                assertThat(batch.getFileSha256()).isEqualTo(ImportJson.hash(original));
+                assertThat(Files.readAllBytes(storage.resolve(batch.getRawStorageKey()))).isEqualTo(original);
+                var repeated = receive(user, original);
+                assertThat(repeated.repeatedFile()).isTrue();
+                assertThat(repeated.batchId()).isEqualTo(receipt.batchId());
+            }
+            ObjectNode root = chat ? chatgpt() : muse(museItem());
+            ObjectNode metadata = chat ? (ObjectNode) root.path("metadata") : root;
+            metadata.put("schemaVersion", "2.0");
+            metadata.put("unrepresentable", "\u0000");
+            var receipt = receive(user, bytes(root));
+            assertThat(receipt.status()).isEqualTo("REVIEW");
+            assertThat(batches.findByUserIdAndId(user, receipt.batchId()).orElseThrow().getSchemaVersion()).isEqualTo("2.0");
+        }
+        assertNoDomainEffects();
+    }
+
+    @Test
     void sameFileIsIdempotentAndIsolatedPerUser() throws Exception {
         byte[] original = bytes(chatgpt());
         var first = receive(user, original);

@@ -32,11 +32,13 @@ public class JsonImportInspector {
         }
         boolean chat = root.isObject() && root.has("metadata");
         boolean muse = root.isObject() && (root.has("applications") || root.has("recordType"));
-        String version = text(chat ? root.path("metadata").path("schemaVersion") : root.path("schemaVersion"));
+        JsonNode versionNode = chat ? root.path("metadata").path("schemaVersion") : root.path("schemaVersion");
+        String version = text(versionNode);
         ContractType type = chat != muse && "1.0".equals(version)
                 ? chat ? ContractType.CHATGPT_INDIVIDUAL : ContractType.MUSE_OPERATIONAL : ContractType.UNKNOWN;
         if (!ImportJson.fitsJsonb(root)) {
-            return blocked(type, version, null, null, null, null, ImportBatchStatus.REVIEW, "JSONB_UNREPRESENTABLE", "$");
+            String storedVersion = ImportJson.fitsJsonb(versionNode) ? version : null;
+            return blocked(type, storedVersion, null, null, null, null, ImportBatchStatus.REVIEW, "JSONB_UNREPRESENTABLE", "$");
         }
         if (type == ContractType.UNKNOWN) {
             String reason = chat && muse ? "AMBIGUOUS_FORMAT" : chat || muse ? "UNSUPPORTED_VERSION" : "UNKNOWN_FORMAT";

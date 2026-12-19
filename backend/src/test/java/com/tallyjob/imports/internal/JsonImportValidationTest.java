@@ -157,6 +157,29 @@ class JsonImportValidationTest {
     }
 
     @Test
+    void unrepresentableSchemaVersionsAreNotProjectedIntoPostgresMetadata() throws Exception {
+        for (boolean chat : new boolean[]{true, false}) {
+            for (String escaped : new String[]{"\\u0000", "\\ud800", "\\udc00"}) {
+                var record = chat ? chatgpt() : muse(museItem());
+                ObjectNode metadata = chat ? (ObjectNode) record.path("metadata") : record;
+                metadata.set("schemaVersion", ImportJson.parse(("\"1.0" + escaped + "\"").getBytes(StandardCharsets.UTF_8)));
+                var blocked = inspector.inspect(bytes(record));
+                assertThat(blocked.version()).isNull();
+                assertThat(blocked.type()).isEqualTo(ContractType.UNKNOWN);
+                assertThat(blocked.status()).isEqualTo(ImportBatchStatus.REVIEW);
+                assertThat(blocked.envelope()).isNull();
+                assertThat(blocked.items()).isEmpty();
+                assertThat(blocked.errors().toString()).contains("JSONB_UNREPRESENTABLE");
+            }
+            var record = chat ? chatgpt() : muse(museItem());
+            ObjectNode metadata = chat ? (ObjectNode) record.path("metadata") : record;
+            metadata.put("schemaVersion", "2.0");
+            metadata.put("unrepresentable", "\u0000");
+            assertThat(inspector.inspect(bytes(record)).version()).isEqualTo("2.0");
+        }
+    }
+
+    @Test
     void classpathContractsAreCopiedByteForByteFromTheirSingleSource() throws Exception {
         for (String name : new String[]{"tallyjob-chatgpt-schema-v1.json", "tallyjob-muse-contract-v1.json"}) {
             try (var stream = new ClassPathResource("contracts/" + name).getInputStream()) {
