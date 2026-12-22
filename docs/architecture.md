@@ -1,6 +1,6 @@
 # Arquitetura do MVP
 
-**Arquitetura alvo do MVP, parcialmente implementada.** O monólito modular já possui backend executável e persistência das nove entidades do MVP em PostgreSQL. APIs de domínio e os fluxos abaixo permanecem planejados. A modelagem está em [database-design.md](database-design.md); os formatos externos estão em [contracts](../contracts/README.md).
+**Arquitetura alvo do MVP, parcialmente implementada.** O monólito modular possui backend executável, persistência das nove entidades e recepção/validação interna de arquivos JSON. Aplicação dos registros ao domínio e APIs de negócio permanecem planejadas. A modelagem está em [database-design.md](database-design.md); os formatos externos estão em [contracts](../contracts/README.md).
 
 ## Componentes
 
@@ -35,6 +35,8 @@ Cada módulo expõe serviços e DTOs internos. Repositórios e entidades ficam e
 
 ## Pipeline de importação
 
+A fase de recepção/validação (sintaxe, formato, envelope, itens, hashes e persistência dos resultados) está implementada no [serviço de recepção](json-import-validation.md). Normalização para o domínio e aplicação dos efeitos das etapas 4–7 abaixo ainda não são executadas; o serviço não cria vagas ou candidaturas.
+
 1. Receber o arquivo para o usuário autenticado, impor limites de tamanho/quantidade e identificar contrato e versão. Não escolher formato somente pelo nome do arquivo.
 2. Validar a sintaxe JSON e, separadamente, a estrutura do envelope: metadados obrigatórios, versão e presença/tipo do array `applications`, sem incluir nessa decisão a validade de cada elemento. JSON ilegível ou envelope inválido bloqueia todo o lote. Formato não identificado será registrado como `contract_type = UNKNOWN`, sem importação automática.
 3. Com envelope válido, validar cada item individualmente com o JSON Schema Draft 2020-12 correspondente e verificadores de formatos habilitados. Registrar o item inválido e seus erros separadamente, sem aplicar seus dados nem bloquear os demais itens válidos. Persistir lote, itens, hashes e resultados de cada etapa. O JSON individual do ChatGPT será tratado internamente como lote de um item, sem alterar seu formato externo.
@@ -49,8 +51,8 @@ Retentativas usam hashes, unicidade e transações; não apenas verificações p
 
 Os módulos de oportunidades, currículos e candidaturas contêm entidades, enums e repositórios em seus pacotes `internal`. `shared.persistence` fornece UUID, proprietário imutável, timestamps, versionamento dos agregados mutáveis e uma interface de repositório sem consultas globais ou operações de exclusão. As referências entre módulos são UUIDs; integridade de proprietário e currículo/versão é imposta pelas FKs compostas no banco.
 
-Importações e análises também possuem persistência em seus módulos `internal`, e candidaturas incluem o histórico. Lotes/itens reutilizam `MutableTenantEntity` e versionamento otimista; análises/histórico usam `TenantEntity` e `@Immutable`, sem setters, com bloqueio adicional de `UPDATE`/`DELETE` por triggers PostgreSQL. Payloads de origem não são substituídos por propostas de normalização. As constraints de hashes não calculam nem verificam o hash contra o conteúdo: isso caberá ao processador futuro.
+Importações e análises também possuem persistência em seus módulos `internal`, e candidaturas incluem o histórico. Lotes/itens reutilizam `MutableTenantEntity` e versionamento otimista; análises/histórico usam `TenantEntity` e `@Immutable`, com bloqueio adicional de alterações por triggers. A recepção calcula os hashes, preserva bytes e payloads e usa schemas Draft 2020-12 empacotados diretamente de `contracts/`. Não duplica manualmente os schemas nem aplica valores padrão aos registros.
 
-Repositórios são uma API interna para futuros serviços confiáveis, não uma fronteira de autenticação. Ainda não há autenticação, RLS, controllers, armazenamento de arquivos ou importador; os testes fornecem proprietários sintéticos explicitamente. As tabelas estão prontas para histórico e resultados, mas atualizações do processo e gravação atômica de efeitos/histórico serão responsabilidade dos futuros serviços. O pipeline descrito acima não é executado pelas entidades.
+`JsonImportReceptionService` é a entrada pública do módulo para chamadores internos confiáveis. Confere a existência do usuário por `UserDirectory`, abre transação própria e serializa recepções por proprietário com lock transacional consultivo PostgreSQL. O armazenamento local preserva os bytes sem usar o nome recebido como caminho. Repositórios e o serviço não são uma fronteira de autenticação; ainda não há autenticação, RLS ou controllers. Atualizações do processo e gravação de efeitos/histórico serão responsabilidade dos futuros serviços.
 
-Os limites de identidade estão definidos na modelagem. Canonicalizadores por plataforma, demais limites operacionais e biblioteca Java de JSON Schema ainda serão escolhidos. Nenhum contrato JSON foi alterado e nenhuma credencial ou dado pessoal integra esta implementação.
+Os limites de recepção e a biblioteca NetworkNT 1.5.9 estão definidos no guia de validação. Canonicalização de URLs por plataforma, armazenamento distribuído, retenção e processamento de domínio continuam futuros. Nenhum contrato JSON foi alterado e nenhuma credencial ou dado pessoal integra esta implementação.

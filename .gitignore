@@ -40,6 +40,7 @@ service-account*.json
 *.keystore
 
 # Personal resumes and private application data
+.tallyjob/
 # Store real candidate data in these directories; keep fixtures synthetic.
 private/
 personal/
