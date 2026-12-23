@@ -16,7 +16,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -129,9 +133,24 @@ class BackendBootstrapIT {
         assertThat(health.getBody()).isNotNull();
         assertThat(health.getBody().size()).isEqualTo(1);
         assertThat(health.getBody().path("status").asText()).isEqualTo("UP");
+
+        HttpHeaders loginHeaders = new HttpHeaders();
+        loginHeaders.setContentType(MediaType.APPLICATION_JSON);
+        var login = http.postForEntity(
+                "/api/v1/auth/login",
+                new HttpEntity<>("{\"username\":\"synthetic-admin\",\"password\":\"synthetic-test-password\"}", loginHeaders),
+                JsonNode.class
+        );
+        assertThat(login.getStatusCode()).isEqualTo(HttpStatus.OK);
+        String token = login.getBody().path("accessToken").asText();
+        HttpHeaders authHeaders = new HttpHeaders();
+        authHeaders.setBearerAuth(token);
+
         for (String path : List.of("/users", "/api/users", "/jobs", "/applications", "/resumes",
                 "/import-batches", "/job-analyses", "/application-history", "/actuator/env", "/actuator/mappings")) {
-            assertThat(http.getForEntity(path, String.class).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+            assertThat(http.getForEntity(path, String.class).getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+            assertThat(http.exchange(path, HttpMethod.GET, new HttpEntity<>(authHeaders), String.class).getStatusCode())
+                    .isEqualTo(HttpStatus.NOT_FOUND);
         }
     }
 }

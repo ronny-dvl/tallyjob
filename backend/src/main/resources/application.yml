@@ -35,6 +35,20 @@ management:
       show-details: never
       show-components: never
 
+springdoc:
+  api-docs:
+    enabled: ${TALLYJOB_SWAGGER_ENABLED:false}
+  swagger-ui:
+    enabled: ${TALLYJOB_SWAGGER_ENABLED:false}
+
 tallyjob:
   imports:
     storage-directory: ${TALLYJOB_IMPORT_STORAGE:.tallyjob/imports}
+  auth:
+    owner-subject: ${TALLYJOB_OWNER_SUBJECT:local-owner}
+    owner-display-name: ${TALLYJOB_OWNER_DISPLAY_NAME:Owner}
+    username: ${TALLYJOB_AUTH_USERNAME}
+    password-hash: ${TALLYJOB_AUTH_PASSWORD_HASH}
+    jwt-secret: ${TALLYJOB_JWT_SECRET}
+    jwt-expiration: ${TALLYJOB_JWT_EXPIRATION:24h}
+    cors-allowed-origins: ${TALLYJOB_CORS_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
