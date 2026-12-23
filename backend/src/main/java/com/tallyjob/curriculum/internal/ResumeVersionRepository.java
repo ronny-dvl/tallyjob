@@ -6,4 +6,5 @@ import java.util.UUID;
 
 public interface ResumeVersionRepository extends UserScopedRepository<ResumeVersion> {
     Optional<ResumeVersion> findByUserIdAndResumeIdAndVersionNumber(UUID userId, UUID resumeId, int versionNumber);
+    Optional<ResumeVersion> findFirstByUserIdAndResumeIdOrderByVersionNumberDesc(UUID userId, UUID resumeId);
 }

@@ -1,2 +1,2 @@
-/** Internal JSON reception and validation with owner-scoped provenance; no domain effects processor. */
+/** Internal JSON reception, validation, and domain processing orchestration with owner-scoped provenance. */
 package com.tallyjob.imports;

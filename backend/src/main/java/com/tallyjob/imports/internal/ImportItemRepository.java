@@ -10,5 +10,6 @@ public interface ImportItemRepository extends UserScopedRepository<ImportItem> {
     Optional<ImportItem> findFirstByUserIdAndEffectKeyOrderByCreatedAtAscIdAsc(UUID userId, String effectKey);
     Optional<ImportItem> findFirstByUserIdAndEffectKeyAndStatusOrderByCreatedAtAscIdAsc(UUID userId, String effectKey, ImportItemStatus status);
     java.util.List<ImportItem> findAllByUserIdAndEffectKey(UUID userId, String effectKey);
+    java.util.List<ImportItem> findAllByUserIdAndBatchIdOrderByItemNumberAsc(UUID userId, UUID batchId);
     org.springframework.data.domain.Page<ImportItem> findAllByUserIdAndBatchId(UUID userId, UUID batchId, org.springframework.data.domain.Pageable pageable);
 }
