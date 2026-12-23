@@ -1,6 +1,6 @@
 # Arquitetura do MVP
 
-**Arquitetura alvo do MVP, parcialmente implementada.** O monólito modular possui backend executável, persistência das nove entidades e recepção/validação interna de arquivos JSON. Aplicação dos registros ao domínio e APIs de negócio permanecem planejadas. A modelagem está em [database-design.md](database-design.md); os formatos externos estão em [contracts](../contracts/README.md).
+**Arquitetura alvo do MVP, parcialmente implementada.** O monólito modular possui backend executável, persistência das nove entidades, recepção/validação interna de arquivos JSON e processamento interno de `ImportItem` elegíveis para o domínio. APIs REST de negócio, autenticação e resolução manual de revisões permanecem planejadas. A modelagem está em [database-design.md](database-design.md); os formatos externos estão em [contracts](../contracts/README.md).
 
 ## Componentes
 
@@ -35,7 +35,7 @@ Cada módulo expõe serviços e DTOs internos. Repositórios e entidades ficam e
 
 ## Pipeline de importação
 
-A fase de recepção/validação (sintaxe, formato, envelope, itens, hashes e persistência dos resultados) está implementada no [serviço de recepção](json-import-validation.md). Normalização para o domínio e aplicação dos efeitos das etapas 4–7 abaixo ainda não são executadas; o serviço não cria vagas ou candidaturas.
+A fase de recepção/validação (sintaxe, formato, envelope, itens, hashes e persistência dos resultados) está implementada no [serviço de recepção](json-import-validation.md). A aplicação interna de lotes elegíveis (`envelope_valid = true`, `contract_type != UNKNOWN`) e seus itens `PENDING` ao domínio é feita por `JsonImportProcessingService`, respeitando transações isoladas por item e as fachadas públicas de cada módulo.
 
 1. Receber o arquivo para o usuário autenticado, impor limites de tamanho/quantidade e identificar contrato e versão. Não escolher formato somente pelo nome do arquivo.
 2. Validar a sintaxe JSON e, separadamente, a estrutura do envelope: metadados obrigatórios, versão e presença/tipo do array `applications`, sem incluir nessa decisão a validade de cada elemento. JSON ilegível ou envelope inválido bloqueia todo o lote. Formato não identificado será registrado como `contract_type = UNKNOWN`, sem importação automática.
@@ -53,6 +53,6 @@ Os módulos de oportunidades, currículos e candidaturas contêm entidades, enum
 
 Importações e análises também possuem persistência em seus módulos `internal`, e candidaturas incluem o histórico. Lotes/itens reutilizam `MutableTenantEntity` e versionamento otimista; análises/histórico usam `TenantEntity` e `@Immutable`, com bloqueio adicional de alterações por triggers. A recepção calcula os hashes, preserva bytes e payloads e usa schemas Draft 2020-12 empacotados diretamente de `contracts/`. Não duplica manualmente os schemas nem aplica valores padrão aos registros.
 
-`JsonImportReceptionService` é a entrada pública do módulo para chamadores internos confiáveis. Confere a existência do usuário por `UserDirectory`, abre transação própria e serializa recepções por proprietário com lock transacional consultivo PostgreSQL. O armazenamento local preserva os bytes sem usar o nome recebido como caminho. Repositórios e o serviço não são uma fronteira de autenticação; ainda não há autenticação, RLS ou controllers. Atualizações do processo e gravação de efeitos/histórico serão responsabilidade dos futuros serviços.
+`JsonImportReceptionService` é a entrada pública de recepção do módulo para chamadores internos confiáveis. `JsonImportProcessingService` orquestra o processamento dos itens `PENDING` de lotes válidos em transações isoladas (`PROPAGATION_REQUIRES_NEW`), invocando exclusivamente as fachadas públicas dos módulos de domínio (`JobCatalog`, `ApplicationCatalog`, `AnalysisCatalog` e `CurriculumCatalog`) sem acoplar diretamente aos repositórios `internal`. Ambos conferem a existência do usuário por `UserDirectory` e serializam operações por proprietário com lock transacional consultivo PostgreSQL. O armazenamento local preserva os bytes sem usar o nome recebido como caminho. Repositórios e serviços não são uma fronteira de autenticação; ainda não há autenticação, RLS, controllers ou resolução manual de `REVIEW`.
 
-Os limites de recepção e a biblioteca NetworkNT 1.5.9 estão definidos no guia de validação. Canonicalização de URLs por plataforma, armazenamento distribuído, retenção e processamento de domínio continuam futuros. Nenhum contrato JSON foi alterado e nenhuma credencial ou dado pessoal integra esta implementação.
+Os limites de recepção e a biblioteca NetworkNT 1.5.9 estão definidos no guia de validação. Armazenamento distribuído e retenção continuam futuros. Nenhum contrato JSON foi alterado e nenhuma credencial ou dado pessoal integra esta implementação.
