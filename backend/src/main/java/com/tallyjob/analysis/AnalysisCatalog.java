@@ -9,10 +9,12 @@ import jakarta.persistence.EntityManager;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeParseException;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-/** Public facade for append-only job analysis snapshot recording during import processing. */
+/** Public facade for append-only job analysis snapshot recording and owner-scoped queries. */
 @Service
 public class AnalysisCatalog {
     public record AnalysisImportData(
@@ -26,6 +28,24 @@ public class AnalysisCatalog {
             Boolean recommendApplication,
             String applicationPriority,
             JsonNode details
+    ) {}
+
+    public record JobAnalysisView(
+            UUID id,
+            UUID jobId,
+            UUID importItemId,
+            String aiProvider,
+            String aiModel,
+            String analyzedAtRaw,
+            Instant analyzedAt,
+            String recommendedResumeExternalRef,
+            UUID recommendedResumeId,
+            UUID recommendedResumeVersionId,
+            Short recommendedScore,
+            Boolean recommendApplication,
+            String applicationPriority,
+            JsonNode details,
+            Instant createdAt
     ) {}
 
     private final JobAnalysisRepository analyses;
@@ -59,6 +79,34 @@ public class AnalysisCatalog {
         snapshot = analyses.save(snapshot);
         em.flush();
         return snapshot.getId();
+    }
+
+    @Transactional(readOnly = true)
+    public List<JobAnalysisView> listByJobId(UUID userId, UUID jobId) {
+        return analyses.findAllByUserIdAndJobIdOrderByCreatedAtDescIdDesc(userId, jobId)
+                .stream()
+                .map(AnalysisCatalog::toView)
+                .toList();
+    }
+
+    private static JobAnalysisView toView(JobAnalysis analysis) {
+        return new JobAnalysisView(
+                analysis.getId(),
+                analysis.getJobId(),
+                analysis.getImportItemId(),
+                analysis.getAiProvider().name(),
+                analysis.getAiModel(),
+                analysis.getAnalyzedAtRaw(),
+                analysis.getAnalyzedAt(),
+                analysis.getRecommendedResumeExternalRef(),
+                analysis.getRecommendedResumeId(),
+                analysis.getRecommendedResumeVersionId(),
+                analysis.getRecommendedScore(),
+                analysis.getRecommendApplication(),
+                analysis.getApplicationPriority() == null ? null : analysis.getApplicationPriority().name(),
+                analysis.getDetails(),
+                analysis.getCreatedAt()
+        );
     }
 
     private static AnalysisProvider parseProvider(String value) {
