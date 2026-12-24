@@ -15,8 +15,12 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 /** Global RFC 7807 ProblemDetail exception handler without leaking stack traces or sensitive values. */
@@ -54,6 +58,25 @@ public class GlobalExceptionHandler {
     ResponseEntity<ProblemDetail> handleMalformedJson(HttpMessageNotReadableException ex, HttpServletRequest request) {
         return response(HttpStatus.BAD_REQUEST,
                 problem(HttpStatus.BAD_REQUEST, "Bad Request", "Malformed JSON request", request));
+    }
+
+    @ExceptionHandler({
+            BadRequestException.class,
+            MissingServletRequestPartException.class,
+            MissingServletRequestParameterException.class,
+            MethodArgumentTypeMismatchException.class
+    })
+    ResponseEntity<ProblemDetail> handleBadRequest(Exception ex, HttpServletRequest request) {
+        String message = ex instanceof BadRequestException && ex.getMessage() != null
+                ? ex.getMessage() : "Invalid request parameter or part";
+        return response(HttpStatus.BAD_REQUEST,
+                problem(HttpStatus.BAD_REQUEST, "Bad Request", message, request));
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    ResponseEntity<ProblemDetail> handleMaxUploadSize(MaxUploadSizeExceededException ex, HttpServletRequest request) {
+        return response(HttpStatus.PAYLOAD_TOO_LARGE,
+                problem(HttpStatus.PAYLOAD_TOO_LARGE, "Payload Too Large", "Uploaded file exceeds maximum allowed size", request));
     }
 
     @ExceptionHandler({AuthenticationFailedException.class, AuthenticationException.class})
